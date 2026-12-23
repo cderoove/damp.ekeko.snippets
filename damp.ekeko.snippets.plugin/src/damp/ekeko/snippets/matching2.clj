@@ -49,6 +49,8 @@
     (directives/bounddirective-for-directive [bd] matching/directive-child)
     (directives/bounddirective-for-directive [bd] matching/directive-child*)
     (directives/bounddirective-for-directive [bd] matching/directive-child+)
+    (directives/bounddirective-for-directive [bd] matching/directive-orimplicit)
+    (directives/bounddirective-for-directive [bd] matching/directive-orsimple)
     (directives/bounddirective-for-directive [bd] matching/directive-consider-as-set|lst)))
 
 (defn
@@ -66,6 +68,18 @@
   (directives/bounddirective-for-directive 
     (snippet/snippet-bounddirectives-for-node template node) 
     directive))
+
+(defn- itype-of-node
+  "Returns the IType a type, annotation, expression or declaration resolves to (nil if there is none)."
+  [ast-node]
+  (some-> (cond 
+            (instance? Expression ast-node)
+            (.resolveTypeBinding ast-node)
+            (instance? Annotation ast-node)
+            (.resolveAnnotationBinding ast-node)
+            :else
+            (.resolveBinding ast-node))
+          (.getJavaElement)))
 
 (defn
   pure-wildcard?
@@ -259,6 +273,44 @@
 ;    matchmap)
   )
 
+(defn- matchmap-union
+  "Matches of either matchmap. Keeps the bindings of both where they have a position in common."
+  [matchmap1 matchmap2]
+  (merge-with
+    (fn [positionmap1 positionmap2]
+      (merge-with
+        (fn [props1 props2]
+          (assoc props1 :bindings-list (concat (:bindings-list props1) (:bindings-list props2))))
+        positionmap1 
+        positionmap2))
+    matchmap1
+    matchmap2))
+
+(defn- matchmap-lvars
+  "All logic variables that are bound in any of the matches."
+  [matchmap]
+  (into #{}
+        (for [positionmap (vals matchmap)
+              props (vals positionmap)
+              bindings (:bindings-list props)
+              lvar (keys bindings)]
+          lvar)))
+
+(defn- matchmap-remove-lvars
+  "Forget the bindings of the given logic variables."
+  [matchmap lvars]
+  (if (empty? lvars)
+    matchmap
+    (hmap
+      (fn [[match positionmap]]
+        [match 
+         (into {}
+               (for [[position props] positionmap]
+                 [position 
+                  (assoc props :bindings-list 
+                         (map (fn [bindings] (apply dissoc bindings lvars)) (:bindings-list props)))]))])
+      matchmap)))
+
 (defn- positionmap-updatepositions 
   "Updates each of the current positions within a positionmap
    according to an update-function.
@@ -323,17 +375,22 @@
         
         ; If template-node has a child* directive, return all nodes reachable from
         ; ast-node. If not, returns [ast-node].
+        ; Likewise for the child+ directive, but without ast-node itself.
         child*-test 
         (fn [template-node ast-node]
-          (if (directives/bounddirective-for-directive 
-                (snippet/snippet-bounddirectives-for-node template template-node) 
-                matching/directive-child*)
-            (if (check-directives-only? template template-node)
-              (astnode/reachable-nodes ast-node) ; May only filter on node type if it's not a wildcard or replace-by-variable
-              (filter 
-                (fn [node] (= (class node) (class template-node)))
-                (astnode/reachable-nodes ast-node)))
-            [ast-node]))
+          (let [child*? (has-directive? template template-node matching/directive-child*)
+                child+? (has-directive? template template-node matching/directive-child+)]
+            (if (and ast-node (or child*? child+?))
+              (let [reachable (astnode/reachable-nodes ast-node)
+                    candidates (if child*?
+                                 reachable
+                                 (remove (fn [node] (identical? node ast-node)) reachable))]
+                (if (check-directives-only? template template-node)
+                  candidates ; May only filter on node type if it's not a wildcard or replace-by-variable
+                  (filter 
+                    (fn [node] (= (class node) (class template-node)))
+                    candidates)))
+              [ast-node])))
         ]
     (if 
       ; Match|set (list nodes only)
@@ -348,8 +405,9 @@
                 bds-element (snippet/snippet-bounddirectives-for-node template template-element)
                 elements-of-type (if (or
                                        (directives/bounddirective-for-directive bds-element matching/directive-child*)
+                                       (directives/bounddirective-for-directive bds-element matching/directive-child+)
                                        (check-directives-only? template template-element))
-                                   ast-list ; May not filter on element type if it has a child*, wildcard or replace-by-variable
+                                   ast-list ; May not filter on element type if it has a child*, child+, wildcard or replace-by-variable
                                    (filter (fn [element] (= (class element) (class template-element))) ast-list))]
             (apply 
               concat 
@@ -382,8 +440,8 @@
                 (if (snippet/snippet-value-list? template cur-node) 
                   (let [template-list (astnode/value-unwrapped cur-node)
                         ast-list (astnode/node-property-value ast-node owner-prop)]
-                    (if (and
-                          (not (has-directive? template cur-node matching/directive-consider-as-regexp|lst))
+                    (if (if (has-directive? template cur-node matching/directive-consider-as-regexp|lst)
+                          (>= index (.size ast-list)) ; The regular expression needs more elements than there are
                           (not= (.size template-list) (.size ast-list)))
                       []
                       (let [ast-element (.get ast-list index)
@@ -402,6 +460,7 @@
         all-cur-positions (apply concat (for [pmap (vals mmap)] (keys pmap)))]
     (apply 
       max
+      0 ; There may be no current positions left
       (for [cur-position all-cur-positions]
         (let [ast-list (astnode/node-property-value cur-position prop)]
           (.size ast-list))))))
@@ -438,16 +497,7 @@
   (let 
     [name (snippet/directive-name directive)
      
-     get-type 
-     (fn [ast-node]
-       (.getJavaElement
-          (cond 
-            (instance? Expression ast-node)
-            (.resolveTypeBinding ast-node)
-            (instance? Annotation ast-node)
-            (.resolveAnnotationBinding ast-node)
-            :else
-            (.resolveBinding ast-node))))
+     get-type itype-of-node
      
      get-all-ancestors
      (fn ancestors [itype]
@@ -458,6 +508,26 @@
          (concat supers 
                  (apply concat 
                         (for [super supers] (ancestors super))))))
+     
+     ; For directives that are implemented by a relation of runtime.clj 
+     ; between the subject and the value of the logic variable
+     from-relation
+     (fn [relation]
+       (let [related (fn [ast-node] (distinct (cl/run-nc* [?val] (relation ast-node ?val))))]
+         [(fn [ast-node] (instance? ASTNode ast-node))
+          (fn [ast-node val] (some (fn [node] (= val node)) (related ast-node)))
+          related]))
+     
+     ; For directives of which the operand is the name of a type, rather than a logic variable
+     from-type-name
+     (fn [candidate-types type-name]
+       [(fn [ast-node] true)
+        (fn [ast-node val]
+          (when-let [itype (get-type ast-node)]
+            (some (fn [candidate] (= val (type-name candidate))) (candidate-types itype))))
+        (fn [ast-node] [])])
+     qname (fn [itype] (.getFullyQualifiedName itype))
+     sname (fn [itype] (.getElementName itype))
      
      directives
      {"replaced-by-variable"
@@ -491,13 +561,21 @@
            (javaprojectmodel/invocation-targets ast-node)))
        (fn [ast-node] (javaprojectmodel/invocation-targets ast-node))]
       
-;      "invoked-by" ; TODO Trickier to find the callers of an IMethodDeclaration it seems, not sure how Eclipse does it..
-;      [(fn [ast-node] (instance? MethodDeclaration ast-node))
-;       (fn [ast-node val]
-;         (some 
-;           (fn [src] (= val src))
-;           (javaprojectmodel/targets-of-invocation ast-node)))
-;       (fn [ast-node] (javaprojectmodel/targets-of-invocation ast-node))]
+      "invoked-by" (from-relation runtime/invokedby)
+      
+      "constructed-by" (from-relation runtime/constructedby)
+      
+      "referred-by" (from-relation runtime/referredby)
+      
+      "type|qname" (from-type-name list qname)
+      
+      "type|sname" (from-type-name list sname)
+      
+      "subtype+|qname" (from-type-name get-all-ancestors qname)
+      
+      "subtype+|sname" (from-type-name get-all-ancestors sname)
+      
+      "subtype*|sname" (from-type-name (fn [itype] (cons itype (get-all-ancestors itype))) sname)
       
       "equals" ; Same as replaced-by-variable (only difference is that equals isn't mentioned in the check-directives-only? fn)
       [(fn [ast-node] true)
@@ -634,20 +712,27 @@
        (fn [ast-node]
          (javaprojectmodel/invocation-targets ast-node))]
       }]
-    (get directives name)))
+    (or (get directives name)
+        (throw (UnsupportedOperationException. (str "Matching directive not supported: " name))))))
 
 (defn- check-directives 
   "Check the non-navigation directives of the current template node"
   [template template-node matchmap]
   (let [bds (remove
-              non-relation-directive?
+              (fn [bd]
+                (or (non-relation-directive? bd)
+                    ; Always holds, as nil values are never considered as positions
+                    (directives/bounddirective-for-directive [bd] matching/directive-notnil)))
               (snippet/snippet-bounddirectives-for-node template template-node))]
     (reduce
       (fn [cur-matchmap bd]
         (let 
           [directive (snippet/bounddirective-directive bd)
-           lvar (directives/directiveoperandbinding-value (second (directives/bounddirective-operandbindings bd)))
-           [typefn constraintfn generatefn] (directive-constraints directive template-node)]
+           lvar (some-> (second (directives/bounddirective-operandbindings bd)) 
+                        (directives/directiveoperandbinding-value))
+           [typefn constraintfn generatefn] 
+           (when-not (directives/bounddirective-for-directive [bd] matching/directive-if)
+             (directive-constraints directive template-node))]
           (if (directives/bounddirective-for-directive [bd] matching/directive-if)
             ; The if-directive currently is the odd-one-out, as it doesn't establish a relation with a logic variable..
             (matchmap-filter 
@@ -658,6 +743,20 @@
             (matchmap-checkconstraint cur-matchmap lvar typefn constraintfn generatefn))))
       matchmap
       bds)))
+
+(defn- element-lvars
+  "All logic variables mentioned by the directives of a list element and its children."
+  [template element]
+  (into #{}
+        (for [node (tree-seq 
+                     (fn [node] (or (astnode/ast? node) (astnode/lstvalue? node)))
+                     (fn [node] (snippet/snippet-node-children|conceptually template node))
+                     element)
+              bd (snippet/snippet-bounddirectives-for-node template node)
+              operandbinding (rest (directives/bounddirective-operandbindings bd))
+              :let [value (directives/directiveoperandbinding-value operandbinding)]
+              :when (logicvar? value)]
+          value)))
 
 (defn- process-node 
   "Process a template node and its children to perform template matching
@@ -705,7 +804,28 @@
             (let [pos-mmap (determine-next-positions mmap template pos-node child index)
                   new-mmap (nci (process-node template child pos-mmap))
                   final-mmap (return-to-previous-position new-mmap mmap)]
-              final-mmap)))
+              (cond
+                ; An absent receiver matches as well
+                (has-directive? template child matching/directive-orimplicit)
+                (matchmap-union
+                  final-mmap
+                  (matchmap-filter 
+                    mmap 
+                    (fn [ast-node] 
+                      (nil? (astnode/node-property-value ast-node (astnode/owner-property child))))))
+                ; A type that resolves to the qualified name in the template matches as well
+                (has-directive? template child matching/directive-orsimple)
+                (matchmap-union
+                  final-mmap
+                  (return-to-previous-position
+                    (matchmap-filter
+                      pos-mmap
+                      (fn [ast-node]
+                        (when-let [itype (itype-of-node ast-node)]
+                          (= (.toString child) (.getFullyQualifiedName itype)))))
+                    mmap))
+                :else
+                final-mmap))))
         
         process-list
         (fn [list-node mmap]
@@ -718,25 +838,40 @@
 ;                    (println (process-child init-mmap list-node (first elements) init-index))
                     
                     (cond
-                      ; We've finished the list
-                      (empty? elements) init-mmap
+                      ; We've finished the list; there may be no elements left in the matches either
+                      (empty? elements) 
+                      (matchmap-filter
+                        init-mmap
+                        (fn [ast-node]
+                          (= init-index (.size (astnode/node-property-value ast-node (astnode/owner-property list-node))))))
                       
-                      ; Current element is a kleene-*
+                      ; Current element has a multiplicity: *, + or the number of times it has to appear
                       (has-directive? template (first elements) matching/directive-multiplicity)
-                      (loop [match-length 0] ; See if the regex matches if the *-element appears 0 times.. If not, try 1, then 2, 3, 4,...
-                        (let [after-star-mmap
-                              (loop [cur-length 0
-                                     cur-mmap init-mmap]
-                                (if (= cur-length match-length)
-                                  cur-mmap
-                                  (recur 
-                                    (inc cur-length) 
-                                    (process-child cur-mmap list-node (first elements) (+ init-index cur-length)))))
-                              
-                              full-regex-mmap (process-elements after-star-mmap (+ init-index match-length 1) (rest elements))]
-                          (if (and (= 0 (count full-regex-mmap)) (< match-length max-match-length))
-                            (recur (inc match-length)) ; No matches, try again..
-                            full-regex-mmap)))
+                      (let [multiplicity (str (matching/snippet-value-multiplicity template (first elements)))
+                            [min-length max-length] (case multiplicity
+                                                      "*" [0 (- max-match-length init-index)]
+                                                      "+" [1 (- max-match-length init-index)]
+                                                      (let [n (Integer/parseInt multiplicity)] [n n]))
+                            repeated-lvars (remove 
+                                             (matchmap-lvars init-mmap) 
+                                             (element-lvars template (first elements)))]
+                        ; Different matches may need the element to appear a different number of times
+                        (loop [match-length 0
+                               cur-mmap init-mmap
+                               result {}]
+                          (if (or (empty? cur-mmap) (> match-length max-length))
+                            result
+                            (recur
+                              (inc match-length)
+                              ; Every appearance may bind the logic variables of the element differently
+                              (matchmap-remove-lvars
+                                (process-child cur-mmap list-node (first elements) (+ init-index match-length))
+                                repeated-lvars)
+                              (if (< match-length min-length)
+                                result
+                                (matchmap-union
+                                  result
+                                  (process-elements cur-mmap (+ init-index match-length) (rest elements))))))))
                       
                       ; Current element has no regex quantifiers
                       :else

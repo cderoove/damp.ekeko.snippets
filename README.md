@@ -24,11 +24,24 @@ For our SCAM14 submission, the relevant files start with a ``chaqdemo_`` prefix.
 
 ## Installation
 
-The Ekeko/X plugin can be built from source ([EkekoSnippets](https://github.com/cderoove/damp.ekeko.snippets/tree/master/EkekoSnippets)) or installed from our Eclipse update-site: [http://soft.vub.ac.be/~cderoove/eclipse/](http://soft.vub.ac.be/~cderoove/eclipse/)
+Ekeko/X runs in [Eclipse](http://www.eclipse.org) 2026-12 on Java 25. Older versions of Eclipse are no longer supported.
 
-The installation instructions for [Ekeko](https://github.com/cderoove/damp.ekeko/tree/master/EkekoPlugin) should be consulted as well: [README.md](https://github.com/cderoove/damp.ekeko/blob/master/damp.ekeko.plugin/README.md)
+Install it from a build of the update site (see below): choose `Help > Install New Software... > Add... > Archive...`, select the zip file of the update site, and install "Ekeko/X". The update site includes [Ekeko](https://github.com/cderoove/damp.ekeko), on which Ekeko/X depends.
 
-Ekeko/X has been tested against [Eclipse](http://www.eclipse.org) Kepler, Luna, Mars, Mars.1 and Neon.
+The projects to query or transform should have a Java compliance level of 1.8 or higher (`Properties > Java Compiler`). Eclipse no longer resolves types and invocations in projects with an older compliance level, so directives such as `invokes`, `refers-to` and `type` do not match anything in them.
+
+## Building from source
+
+Building requires [Maven](https://maven.apache.org) and JDK 25, with `JAVA_HOME` pointing to the latter. Build Ekeko first, as Ekeko/X retrieves it from the local Maven repository:
+
+    cd damp.ekeko
+    mvn install -DskipTests
+    cd ../damp.ekeko.snippets
+    mvn package -DskipTests
+
+This creates the update site in `damp.ekeko.snippets.repository/target/`, as a directory and as a zip file.
+
+Use `mvn verify` to run the tests as well. They start an Eclipse workbench, and hence require a display.
 
 
 ## License  

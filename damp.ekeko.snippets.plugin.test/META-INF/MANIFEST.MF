@@ -4,6 +4,8 @@ Bundle-Name: Tests for damp.ekeko.snippets.plugin
 Bundle-SymbolicName: damp.ekeko.snippets.plugin.test
 Bundle-Version: 1.0.5.qualifier
 Fragment-Host: damp.ekeko.snippets.plugin
-Require-Bundle: org.junit;bundle-version="4.11.0",
+Require-Bundle: org.junit,
+ org.eclipse.core.runtime,
+ org.eclipse.core.resources,
  damp.ekeko.plugin
-Bundle-RequiredExecutionEnvironment: JavaSE-1.7
+Bundle-RequiredExecutionEnvironment: JavaSE-25

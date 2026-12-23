@@ -1,7 +1,6 @@
 package damp.ekeko.snippets.gui;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -9,25 +8,8 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 
-//import org.eclipse.birt.chart.model.Chart;
-//import org.eclipse.birt.chart.model.ChartWithAxes;
-//import org.eclipse.birt.chart.model.attribute.ChartDimension;
-//import org.eclipse.birt.chart.model.attribute.LegendItemType;
-//import org.eclipse.birt.chart.model.attribute.impl.ColorDefinitionImpl;
-//import org.eclipse.birt.chart.model.component.Axis;
-//import org.eclipse.birt.chart.model.component.Series;
-//import org.eclipse.birt.chart.model.component.impl.SeriesImpl;
-//import org.eclipse.birt.chart.model.data.NumberDataSet;
-//import org.eclipse.birt.chart.model.data.SeriesDefinition;
-//import org.eclipse.birt.chart.model.data.impl.NumberDataElementImpl;
-//import org.eclipse.birt.chart.model.data.impl.NumberDataSetImpl;
-//import org.eclipse.birt.chart.model.data.impl.SeriesDefinitionImpl;
-//import org.eclipse.birt.chart.model.impl.ChartWithAxesImpl;
-//import org.eclipse.birt.chart.model.type.LineSeries;
-//import org.eclipse.birt.chart.model.type.impl.LineSeriesImpl;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Platform;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.jdt.core.dom.ASTNode;
 import org.eclipse.jface.action.Action;
@@ -78,6 +60,7 @@ import org.eclipse.ui.model.WorkbenchPartLabelProvider;
 import org.eclipse.ui.part.EditorPart;
 
 import baristaui.util.MarkerUtility;
+import ccw.util.osgi.ClojureOSGi;
 import clojure.lang.IFn;
 import damp.ekeko.gui.EkekoLabelProvider;
 import damp.ekeko.snippets.EkekoSnippetsPlugin;
@@ -135,18 +118,12 @@ public class RecommendationEditor extends EditorPart {
 			+ ":tournament-rounds 7";
 	private String outputDir = "";
 
-	// Components of the fitness chart
-//	private Series generationAxis;
-//	private LineSeries f1Data;
-//	private LineSeries partialData;
 	private ChartCanvas canvasView;
 
 	private TextViewer bestTemplateTextArea;
 
 	private TableViewer resultsTableViewer;
 	
-	private boolean birtInstalled = false;
-
 	@Override
 	public void doSave(IProgressMonitor monitor) {
 	}
@@ -191,10 +168,8 @@ public class RecommendationEditor extends EditorPart {
 
 	@Override
 	public void createPartControl(Composite parent) {
-		if (Platform.getBundle("org.eclipse.birt") != null) {
-			birtInstalled = true;
-		}
-		
+		// Registers the callbacks of this editor, in case that did not succeed when the plugin was started
+		ClojureOSGi.require(EkekoSnippetsPlugin.getDefault().getBundle(), "damp.ekeko.snippets.geneticsearch.search");
 		parent.setLayout(new GridLayout(2,true));
 		
 		// **** Toolbar at the top of the editor
@@ -350,7 +325,8 @@ public class RecommendationEditor extends EditorPart {
 			public void selectionChanged(SelectionChangedEvent event) {
 				IStructuredSelection selection = (IStructuredSelection)event.getSelection();
 				int i = evolveResults.indexOf(selection.getFirstElement());
-				updateBestTemplate(bestTemplatePerGen.get(i));
+				if(i >= 0)
+					updateBestTemplate(bestTemplatePerGen.get(i));
 			}
 		});
 		
@@ -365,7 +341,6 @@ public class RecommendationEditor extends EditorPart {
         fitnessTab.setText("Fitness chart");
         
         canvasView = new ChartCanvas(tabs, SWT.NO_BACKGROUND);
-		//canvasView.setChart(chart);		
 		fitnessTab.setControl(canvasView);	
 		
 		addActiveColumnListener(matchesViewerTable);
@@ -385,7 +360,7 @@ public class RecommendationEditor extends EditorPart {
 		Display.getDefault().asyncExec(new Runnable() {
 		    public void run() {
 		    	RecommendationEditor.this.outputDir = outputDir;
-		    	addToChart(generation, bestF1, bestPartial);
+		    	canvasView.addGeneration(generation, bestF1, bestPartial);
 		    	addToTable(generation, bestFitness, bestF1, bestPartial);
 		    	
 		    	bestTemplatePerGen.add(bestTemplate);
@@ -416,83 +391,6 @@ public class RecommendationEditor extends EditorPart {
 		resultsTableViewer.setInput(evolveResults);
 	}
 	
-//	private Chart createChart() {
-//		ChartWithAxes chart = ChartWithAxesImpl.create();
-//		chart.setDimension(ChartDimension.TWO_DIMENSIONAL_LITERAL);
-//		chart.getPlot().setBackground(ColorDefinitionImpl.WHITE());
-//		chart.getLegend().setItemType(LegendItemType.SERIES_LITERAL);
-//		chart.getLegend().setVisible(true);
-//		chart.getTitle().setVisible(false);
-//
-//		Axis xAxis = ((ChartWithAxes) chart).getPrimaryBaseAxes()[0];
-//        xAxis.getTitle().setVisible(true);
-//        xAxis.getTitle().getCaption().setValue("Generation");
-//        
-//        Axis yAxis = ((ChartWithAxes) chart).getPrimaryOrthogonalAxis(xAxis);
-//        yAxis.getTitle().setVisible(false);
-//        yAxis.getScale().setStep(0.2);
-//        yAxis.getScale().setMin(NumberDataElementImpl.create(0.0));
-//        yAxis.getScale().setMax(NumberDataElementImpl.create(1.0));
-//
-//        NumberDataSet xValues = NumberDataSetImpl.create(new Integer[]{});
-//        generationAxis = SeriesImpl.create();
-//        generationAxis.setDataSet(xValues);
-//        SeriesDefinition sdX = SeriesDefinitionImpl.create();
-//        sdX.getSeriesPalette().update(1);
-//        xAxis.getSeriesDefinitions().add(sdX);
-//        sdX.getSeries().add(generationAxis);
-//        
-//        NumberDataSet y1DataSet = NumberDataSetImpl.create(new Double[]{});
-//        f1Data = (LineSeries) LineSeriesImpl.create();
-//        f1Data.setDataSet(y1DataSet);
-//        
-//        NumberDataSet y2DataSet = NumberDataSetImpl.create(new Double[]{});
-//        partialData = (LineSeries) LineSeriesImpl.create();
-//        partialData.setDataSet(y2DataSet);
-//        
-//        SeriesDefinition sdY = SeriesDefinitionImpl.create();
-//        yAxis.getSeriesDefinitions().add(sdY);
-//        f1Data.setSeriesIdentifier("F1 score");
-//        partialData.setSeriesIdentifier("Partial score");
-//        sdY.getSeries().add(f1Data);
-//        sdY.getSeries().add(partialData);
-//        
-//        return chart;
-//		
-//	}
-	
-	private void addToChart(Integer generation, Double bestFitness, Double bestPartial) {
-		if (!birtInstalled) {
-			return;
-		}
-		
-//		Chart chart = canvasView.getChart();
-//		if (chart==null) {
-//			chart=createChart();
-//			canvasView.setChart(chart);
-//		}
-//		
-//		NumberDataSetImpl xData = (NumberDataSetImpl)generationAxis.getDataSet();
-//		Integer[] rawVals = (Integer[])(xData.getValues());
-//		List<Integer> vals = new ArrayList<Integer>(Arrays.asList(rawVals));
-//		vals.add(generation);
-//		generationAxis.setDataSet(NumberDataSetImpl.create(vals.toArray(new Integer[0])));
-//		
-//		NumberDataSetImpl y1Data = (NumberDataSetImpl)f1Data.getDataSet();
-//		Double[] rawY1Vals = (Double[])(y1Data.getValues());
-//		List<Double> y1vals = new ArrayList<Double>(Arrays.asList(rawY1Vals));
-//		y1vals.add(bestFitness);
-//		f1Data.setDataSet(NumberDataSetImpl.create(y1vals.toArray(new Double[0])));
-//
-//		NumberDataSetImpl y2Data = (NumberDataSetImpl)partialData.getDataSet();
-//		Double[] rawY2Vals = (Double[])(y2Data.getValues());
-//		List<Double> y2vals = new ArrayList<Double>(Arrays.asList(rawY2Vals));
-//		y2vals.add(bestPartial);
-//		partialData.setDataSet(NumberDataSetImpl.create(y2vals.toArray(new Double[0])));
-
-		canvasView.redraw();
-	}
-
 	protected void onDeleteFromDesiredMatches() {
 		ISelection selection = matchesViewer.getSelection();
 		IStructuredSelection sel = (IStructuredSelection) selection;

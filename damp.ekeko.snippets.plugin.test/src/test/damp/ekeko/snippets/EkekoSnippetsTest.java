@@ -3,7 +3,10 @@ package test.damp.ekeko.snippets;
 import static org.junit.Assert.assertEquals;
 
 import java.io.File;
+import java.net.URL;
 
+import org.eclipse.core.runtime.FileLocator;
+import org.eclipse.core.runtime.URIUtil;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
@@ -37,6 +40,14 @@ public class EkekoSnippetsTest {
 		EkekoTestHelper.ensureProjectImported(myBundle, "/resources/", "Ekeko-JDT");
 		EkekoTestHelper.ensureProjectImported(myBundle, "/resources/", "TestCase-EkekoX-Matching");
 		EkekoTestHelper.ensureProjectImported(myBundle, "/resources/", "TestCase-TypeParameters");
+		ensurePMARtProjectImported("6 - JHotDraw v5.1");
+		ensurePMARtProjectImported("10 - Nutch v0.4");
+	}
+
+	private static void ensurePMARtProjectImported(String projectName) throws Exception {
+		// The names of these projects contain spaces, which EkekoTestHelper.getFileFromBundle does not support
+		URL url = FileLocator.resolve(myBundle.getResource("/resources/P-MARt/" + projectName + "/.project"));
+		EkekoTestHelper.ensureProjectImported(URIUtil.toFile(URIUtil.toURI(url)));
 	}
 
 	@Test
@@ -64,6 +75,21 @@ public class EkekoSnippetsTest {
 		EkekoTestHelper.testClojureNamespace(myBundle, "test.damp.ekeko.snippets.geneticsearch");
 	}
 	
+	@Test 
+	public void testEkekoSnippetsParsing() {
+		EkekoTestHelper.testClojureNamespace(myBundle, "test.damp.ekeko.snippets.parsing");
+	}
+
+	@Test 
+	public void testChaQDemo() {
+		EkekoTestHelper.testClojureNamespace(myBundle, "test.damp.ekeko.snippets.chaq");
+	}
+
+	@Test 
+	public void testSSBSE2016Templates() {
+		EkekoTestHelper.testClojureNamespace(myBundle, "test.damp.ekeko.snippets.ssbse");
+	}
+
 	@Test 
 	public void testSCAM2014Demo() {
 		EkekoTestHelper.testClojureNamespace(myBundle, "test.damp.ekeko.snippets.scam2014");

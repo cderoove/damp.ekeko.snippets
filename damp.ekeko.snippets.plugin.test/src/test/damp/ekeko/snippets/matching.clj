@@ -50,10 +50,11 @@
 
 ;; Persisted templates 
 (deftest 
-  ^{:doc "There are 11 class declarations in the project."}
+  ^{:doc "There are 11 class declarations in the project, of which 7 have a superclass.
+          The template has a meta-variable for its superclass, which does not match an absent one."}
   match-persisted-anyclass
   (let [snippet (snippetgroup-from-resource "/resources/EkekoX-Specifications/anyclass.ekt")]
-    (is (= 11 (count (snippets/query-by-snippetgroup snippet))))))
+    (is (= 7 (count (snippets/query-by-snippetgroup snippet))))))
 
 
 (deftest 
@@ -100,21 +101,27 @@
   ^{:doc "Template for referredby matching directive several children of a field declaration."}
   match-referredby
   (let [snippet (snippetgroup-from-resource "/resources/EkekoX-Specifications/referredby.ekt")]
-    (is (= 32 (count (snippets/query-by-snippetgroup snippet))))))
+    (is (= 1 (count (snippets/query-by-snippetgroup snippet))))))
 
 (deftest
   ^{:doc "Template for invokes matching directive on invocation template, argument bound by method template."}
   match-invokes
   (let [snippet (snippetgroup-from-resource "/resources/EkekoX-Specifications/invokes.ekt")]
-    (is (= 7 (count (snippets/query-by-snippetgroup snippet))))))
+    (is (= 8 (count (snippets/query-by-snippetgroup snippet))))))
 
 (deftest
   ^{:doc "Template for invoked-by matching directive on method declaration template, argument bound by invocation template."}
-  match-invokes
+  match-invokedby
   (let [snippet (snippetgroup-from-resource "/resources/EkekoX-Specifications/invokedby.ekt")]
-    (is (= 7 (count (snippets/query-by-snippetgroup snippet))))))
+    (is (= 8 (count (snippets/query-by-snippetgroup snippet))))))
 
         
+(deftest
+  ^{:doc "Template for the subtype matching directives on a type reference."}
+  match-subtype
+  (let [snippet (snippetgroup-from-resource "/resources/EkekoX-Specifications/subtype.ekt")]
+    (is (= 7 (count (snippets/query-by-snippetgroup snippet))))))
+
 ;; Matching Strategy: regexp
 ;; -------------------------
 
@@ -145,8 +152,8 @@
      (test/against-project-named matchproject false match-orsimple)
      (test/against-project-named testproject false match-referredby)
      (test/against-project-named testproject false match-invokes)
-
-
+     (test/against-project-named testproject false match-invokedby)
+     (test/against-project-named testproject false match-subtype)
      )
    )
 
