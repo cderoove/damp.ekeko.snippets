@@ -1,42 +1,38 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project>
-
+<project
+     xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+    http://maven.apache.org/xsd/maven-4.0.0.xsd"
+    xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 
 	<modelVersion>4.0.0</modelVersion>
 
 	<groupId>damp.ekeko.snippets</groupId>
 	<artifactId>damp.ekeko.snippets</artifactId>
 	<version>1.0.5-SNAPSHOT</version> <!-- bump this -->
-
-
 	<packaging>pom</packaging>
+
 	<modules>
 		<module>./damp.ekeko.snippets.plugin</module>
 		<module>./damp.ekeko.snippets.plugin.test</module>
 		<module>./damp.ekeko.snippets.feature</module>
+		<module>./damp.ekeko.snippets.repository</module>
 	</modules>
 
 
 	<properties>
-			<tycho.version>0.23.0</tycho.version>
-			<tycho-extras.version>0.23.0</tycho-extras.version>
+			<tycho.version>5.0.4</tycho.version>
 			<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-			<neon-repo.url>http://download.eclipse.org/releases/neon</neon-repo.url>
+			<eclipse-repo.url>https://download.eclipse.org/releases/2026-12/</eclipse-repo.url>
 	</properties>
 
+
 	<repositories>
-			<repository>
-					<id>neon</id>
-					<url>${neon-repo.url}</url>
-					<layout>p2</layout>
-			</repository>
 		<repository>
-			<id>Counterclockwise stable versions Site</id>
-			<url>http://updatesite.ccw-ide.org/stable</url>
+			<id>eclipse</id>
+			<url>${eclipse-repo.url}</url>
 			<layout>p2</layout>
 		</repository>
-
-
 	</repositories>
 
 	<distributionManagement>
@@ -46,6 +42,8 @@
 		</repository>
 	</distributionManagement>
 
+	<!-- Ekeko itself is resolved from the local Maven repository: run "mvn install"
+	     in a checkout of damp.ekeko first. -->
 	<build>
 		<plugins>
 			<plugin>
@@ -58,22 +56,15 @@
 			<plugin>
 				<groupId>org.eclipse.tycho</groupId>
 				<artifactId>target-platform-configuration</artifactId>
+				<version>${tycho.version}</version>
+
 				<configuration>
+					<executionEnvironment>JavaSE-25</executionEnvironment>
 					<environments>
 						<environment>
 							<os>linux</os>
 							<ws>gtk</ws>
-							<arch>x86</arch>
-						</environment>
-						<environment>
-							<os>linux</os>
-							<ws>gtk</ws>
 							<arch>x86_64</arch>
-						</environment>
-						<environment>
-							<os>win32</os>
-							<ws>win32</ws>
-							<arch>x86</arch>
 						</environment>
 						<environment>
 							<os>win32</os>
@@ -85,9 +76,13 @@
 							<ws>cocoa</ws>
 							<arch>x86_64</arch>
 						</environment>
+						<environment>
+							<os>macosx</os>
+							<ws>cocoa</ws>
+							<arch>aarch64</arch>
+						</environment>
 					</environments>
 				</configuration>
-				<version>${tycho.version}</version>
 			</plugin>
 
 			<plugin>
@@ -97,16 +92,16 @@
 			</plugin>
 
 
+
 		</plugins>
 
 		<extensions>
 			<extension>
 				<groupId>org.apache.maven.wagon</groupId>
-				<artifactId>wagon-ssh-external</artifactId>
+				<artifactId>wagon-ssh</artifactId>
 				<version>2.6</version>
 			</extension>
 		</extensions>
-
 
 		<pluginManagement>
 			<plugins>
@@ -116,7 +111,7 @@
 					<version>${tycho.version}</version>
 					<dependencies>
 						<dependency>
-							<groupId>org.eclipse.tycho.extras</groupId>
+							<groupId>org.eclipse.tycho</groupId>
 							<artifactId>tycho-buildtimestamp-jgit</artifactId>
 							<version>${tycho.version}</version>
 						</dependency>
@@ -132,22 +127,9 @@
 			</plugins>
 		</pluginManagement>
 
+
+
+
 	</build>
-
-	<profiles>
-		<!-- when built with this profile, pre-built dependencies will be fetched
-			from the public update-site -->
-		<profile>
-			<id>build-individual-bundles</id>
-			<repositories>
-				<repository>
-					<id>eclipse-repo</id>
-					<url>http://soft.vub.ac.be/~cderoove/eclipse/</url>
-					<layout>p2</layout>
-				</repository>
-			</repositories>
-		</profile>
-	</profiles>
-
 
 </project>

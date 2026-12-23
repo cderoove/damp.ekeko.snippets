@@ -22,7 +22,7 @@ and performing program transformations in an incremental manner.
    </url>
 
    <requires>
-      <import feature="damp.ekeko.feature" version="2.0.9.qualifier"/>
+      <import feature="damp.ekeko.feature" version="2.0.9" match="greaterOrEqual"/>
    </requires>
 
    <plugin

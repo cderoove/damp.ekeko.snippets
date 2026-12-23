@@ -46,7 +46,7 @@
           and then been replaced by a wildcard with multiplicity * (e.g., {...* return;} for a singleton
           statements list and {...*} for an empty statements list."}
   test-operatorsequence-regexp1
-  (for [[method] 
+  (doseq [[method] 
         (damp.ekeko/ekeko [?m] 
                           (l/fresh [?block ?statements ?raw]
                                  (ast/ast :MethodDeclaration ?m)
@@ -72,7 +72,7 @@
             (operators/consider-regexp|list snippet-lst)
             (operators/update-multiplicity (.get (astnode/value-unwrapped snippet-lst) 0) "*"))
             ]
-      (is true (some #{method}
+      (is (some #{method}
                      (map first (snippets/query-by-snippet newsnippet)))))))
       
     

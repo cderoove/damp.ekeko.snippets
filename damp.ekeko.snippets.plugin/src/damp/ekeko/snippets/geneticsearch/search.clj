@@ -841,9 +841,6 @@
         new-ind (individual/compute-fitness ind fitness)]
     {:fitness (individual/individual-fitness new-ind) :components (individual/individual-fitness-components new-ind)}))
 
-(defn slurp-from-resource [pathrelativetobundle]
-      (persistence/slurp-snippetgroup (test.damp.ekeko.snippets.EkekoSnippetsTest/getResourceFile pathrelativetobundle)))
-
 (defn evolve-gui [templategroup matches gui config-string]
   (let [
 ;        mgroup (slurp-from-resource "/resources/EkekoX-Specifications/invokes.ekt")

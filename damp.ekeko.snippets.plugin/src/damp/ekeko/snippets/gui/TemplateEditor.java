@@ -1,9 +1,5 @@
 package damp.ekeko.snippets.gui;
 
-import java.awt.HeadlessException;
-import java.awt.Toolkit;
-import java.awt.datatransfer.DataFlavor;
-import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
@@ -24,6 +20,8 @@ import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.text.ITextSelection;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.dnd.Clipboard;
+import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.layout.GridData;
@@ -132,8 +130,10 @@ public class TemplateEditor extends EditorPart {
 			public void widgetSelected(SelectionEvent e) {
 
 				try {
-					String data[] = {(String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor)};
-					System.out.println(data[0]);
+					String text = clipboardText();
+					if(text == null)
+						return;
+					String data[] = {text};
 					Object nodes = TemplateGroup.parseStringsToNodes(data);
 					ASTNode node = ((List<ASTNode>) nodes).get(0); 
 					templateGroup.addSnippetCode(node);
@@ -190,7 +190,10 @@ public class TemplateEditor extends EditorPart {
 		tltmRevealAnchor.setEnabled(false);
 
 		templateGroupViewer = new TemplateGroupViewer(parent, SWT.NONE);
-		templateGroupViewer.setParentTemplateEditor(this);		GridData gd_templateGroupViewer = new GridData(SWT.FILL, SWT.FILL, true, true, 1, 1);		gd_templateGroupViewer.heightHint = 400;		templateGroupViewer.setLayoutData(gd_templateGroupViewer);
+		templateGroupViewer.setParentTemplateEditor(this);
+		GridData gd_templateGroupViewer = new GridData(SWT.FILL, SWT.FILL, true, true, 1, 1);
+		gd_templateGroupViewer.heightHint = 400;
+		templateGroupViewer.setLayoutData(gd_templateGroupViewer);
 		templateGroupViewer.setInput(templateGroup, null, null);
 
 		templateGroupViewer.addNodeSelectionListener(new TemplateGroupViewerNodeSelectionListener() {	
@@ -258,7 +261,10 @@ public class TemplateEditor extends EditorPart {
 
 
 		/*
-		operatorOperandsViewer = new OperatorOperandsViewer(snippetOperatorGroup, SWT.NONE);				GridData gd_operatorOperandsViewer = new GridData(SWT.FILL, SWT.FILL, true, true, 1, 1);		gd_operatorOperandsViewer.heightHint = 297;		operatorOperandsViewer.setLayoutData(gd_operatorOperandsViewer);
+		operatorOperandsViewer = new OperatorOperandsViewer(snippetOperatorGroup, SWT.NONE);		
+		GridData gd_operatorOperandsViewer = new GridData(SWT.FILL, SWT.FILL, true, true, 1, 1);
+		gd_operatorOperandsViewer.heightHint = 297;
+		operatorOperandsViewer.setLayoutData(gd_operatorOperandsViewer);
 		 */
 
 		/*
@@ -438,6 +444,15 @@ public class TemplateEditor extends EditorPart {
 			refreshWidgets();
 		}
 		becomeDirty();
+	}
+
+	private String clipboardText() {
+		Clipboard clipboard = new Clipboard(getSite().getShell().getDisplay());
+		try {
+			return (String) clipboard.getContents(TextTransfer.getInstance());
+		} finally {
+			clipboard.dispose();
+		}
 	}
 
 	public void viewSnippet() {

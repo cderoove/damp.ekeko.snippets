@@ -47,15 +47,30 @@
     (is (= 1 (fitness/recall matches verifiedmatches)))
     (is (= 1 (fitness/fmeasure matches verifiedmatches)))))
 
+(defn-
+  count-statements
+  "Counts the statements within the given AST node, without method bodies as Ekeko does not reify these as statements."
+  [node]
+  (let [counter (atom 0)]
+    (.accept node (proxy [org.eclipse.jdt.core.dom.ASTVisitor] []
+                    (preVisit [n]
+                      (when (and (instance? org.eclipse.jdt.core.dom.Statement n)
+                                 (not (and (instance? org.eclipse.jdt.core.dom.Block n)
+                                           (instance? org.eclipse.jdt.core.dom.MethodDeclaration (.getParent n)))))
+                        (swap! counter inc)))))
+    @counter))
+
 (deftest
   ^{:doc "Filtered Ekeko query (used when determining partial matches),
           where we only query among a given set of AST nodes"}
   filtered-query
   (let [templategroup (snippetgroup-from-resource "/resources/EkekoX-Specifications/invokedby.ekt")
         matches (fitness/templategroup-matches templategroup)
+        node (first (first matches)) ; Matches are not ordered, so this can be any of the matched methods
+        statements (count-statements node)
         partialmodel (new PartialJavaProjectModel)]
-    (.addExistingAST partialmodel (first (first matches)))
-    (is (= 2 (count (binding [damp.ekeko.ekekomodel/*queried-project-models* (atom [partialmodel])]
+    (.addExistingAST partialmodel node)
+    (is (= statements (count (binding [damp.ekeko.ekekomodel/*queried-project-models* (atom [partialmodel])]
                    (damp.ekeko/ekeko [?cu] (damp.ekeko.jdt.ast/ast :Statement ?cu))))))))
 
 
@@ -86,7 +101,7 @@
 (deftest
   ^{:doc "Try to infer scam_demo1.ekx's left-hand-side template"}
   scam-demo 
-  (let [templategroup (transformation/transformation-lhs (snippetgroup-from-resource "/resources/EkekoX-Specifications/scam_demo3.ekx"))
+  (let [templategroup (transformation/transformation-lhs (snippetgroup-from-resource "/resources/EkekoX-Specifications/scam-demo/scam_demo3.ekx"))
         matches (into [] (fitness/templategroup-matches templategroup))
         cherry-picked-matches [(nth matches 0) ; Choose some of the shorter snippets to speed up the process..
                                (nth matches 1)

@@ -1,82 +1,60 @@
-	<?xml version="1.0" encoding="UTF-8"?>
-	<project>
-		<modelVersion>4.0.0</modelVersion>
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+	<modelVersion>4.0.0</modelVersion>
 
-		<parent>
-			<relativePath>../pom.xml</relativePath>
-			<groupId>damp.ekeko.snippets</groupId>
-			<artifactId>damp.ekeko.snippets</artifactId>
-			<version>1.0.5-SNAPSHOT</version> <!-- bump this -->
-		</parent>
+	<parent>
+		<relativePath>../pom.xml</relativePath>
+		<groupId>damp.ekeko.snippets</groupId>
+		<artifactId>damp.ekeko.snippets</artifactId>
+		<version>1.0.5-SNAPSHOT</version> <!-- bump this -->
+	</parent>
 
-		<artifactId>damp.ekeko.snippets.plugin.test</artifactId>
-		<packaging>eclipse-test-plugin</packaging>
-		<version>1.0.5-SNAPSHOT</version>
+	<artifactId>damp.ekeko.snippets.plugin.test</artifactId>
+	<packaging>eclipse-test-plugin</packaging>
 
-	    <properties>
-	        <os-jvm-flags/> <!-- for the default case -->
-	    </properties>
-
-
-
-		<build>
-			<sourceDirectory>src</sourceDirectory>
-
-			<plugins>
-				<plugin>
-					<groupId>org.eclipse.tycho</groupId>
-					<artifactId>tycho-surefire-plugin</artifactId>
-					<version>0.23.0</version>
-
-					<configuration>
-						<useUIHarness>true</useUIHarness>
-						<useUIThread>false</useUIThread>
-						<argLine>-Xms128m -Xmx2048m ${os-jvm-flags}</argLine>
-
-
-						<configuration>
-							<testRuntime>p2Installed</testRuntime>
-						</configuration>
-
-						<dependencies>
-							<dependency>
-								<type>p2-installable-unit</type>
-								<artifactId>org.eclipse.sdk.feature.group</artifactId>
-							</dependency>
-
-							<dependency>
-								<type>p2-installable-unit</type>
-								<artifactId>org.eclipse.pde.feature.group</artifactId>
-								<version>${platform-version}</version>
-							</dependency>
-
-
-							<dependency>
-								<type>eclipse-feature</type>
-								<artifactId>org.eclipse.jdt</artifactId>
-								<version>${platform-version}</version>
-							</dependency>
-
-						</dependencies>
-					</configuration>
-				</plugin>
-			</plugins>
-		</build>
-
-		<profiles>
-			<profile>
-				<id>macosx-jvm-flags</id>
-				<activation>
-					<os>
-						<family>mac</family>
-					</os>
-				</activation>
-				<properties>
-					<os-jvm-flags>-XstartOnFirstThread</os-jvm-flags>
-				</properties>
-			</profile>
-		</profiles>
+    <properties>
+        <os-jvm-flags/> <!-- for the default case -->
+    </properties>
 
 
 
-	</project>
+	<build>
+		<sourceDirectory>src</sourceDirectory>
+
+		<plugins>
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-surefire-plugin</artifactId>
+				<version>${tycho.version}</version>
+
+				<configuration>
+					<useUIHarness>true</useUIHarness>
+					<useUIThread>false</useUIThread>
+					<!-- GeneticSearchTest runs the experiments of the SSBSE'16 paper, which take hours -->
+					<excludes>
+						<exclude>**/GeneticSearchTest.class</exclude>
+					</excludes>
+					<argLine>-Xms128m -Xmx2048m ${os-jvm-flags}</argLine>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+
+	<profiles>
+		<profile>
+			<id>macosx-jvm-flags</id>
+			<activation>
+				<os>
+					<family>mac</family>
+				</os>
+			</activation>
+			<properties>
+				<os-jvm-flags>-XstartOnFirstThread</os-jvm-flags>
+			</properties>
+		</profile>
+	</profiles>
+
+
+
+	<version>1.0.5-SNAPSHOT</version>
+</project>
